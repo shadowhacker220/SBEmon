@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+import os
+import time
+import getpass
+import sys
+import shutil
+from gtts import gTTS
+
+# ---- Configuration ----
+TEMP_AUDIO = "temp_voice.mp3"
+LANG_VOICE = "en"      # 'bn' রাখতে বাংলা ভয়েস চাইলে
+CLEAR_CMD = "clear"    # Pydroid/Termux এ কাজ করবে
+
+# ---- Helper: speak using gTTS + playsound ----
+def speak(text, lang=LANG_VOICE):
+    try:
+        tts = gTTS(text=text, lang=lang)
+        tts.save(TEMP_AUDIO)
+        # playsound import here to avoid import-time failure on systems without it
+        from playsound import playsound
+        playsound(TEMP_AUDIO)
+    except Exception as e:
+        # fallback: only print the voice text if audio fails
+        print(f"\033[1;33m[VOICE-ERROR]: {e}\033[0m")
+        print(f"\033[1;35m[VOICE-TEXT]: {text}\033[0m")
+    finally:
+        try:
+            if os.path.exists(TEMP_AUDIO):
+                os.remove(TEMP_AUDIO)
+        except:
+            pass
+
+# ---- Terminal utilities ----
+def clear_screen():
+    os.system(CLEAR_CMD)
+
+def term_width():
+    try:
+        return shutil.get_terminal_size().columns
+    except:
+        return 80
+
+def center_print(text):
+    w = term_width()
+    for line in text.splitlines():
+        line = line.rstrip("\n")
+        pad = max(0, (w - len(strip_ansi(line))) // 2)
+        print(" " * pad + line)
+
+# helper to strip ANSI for centering calculation
+import re
+_ansi_re = re.compile(r'\x1b\[[0-9;]*m')
+def strip_ansi(s):
+    return _ansi_re.sub('', s)
+
+# ---- Eye ASCII templates for 3 sizes and closed (blink) variant ----
+EYE_TEMPLATES = {
+    1: {
+        "open": r"""
+\033[1;31m
+  ╔════════════════════════╗
+  ║      🔴   ACCESS   🔴   ║
+  ║         ┌───┐          ║
+  ║         │ o │          ║
+  ║         └───┘          ║
+  ║      WRONG PASSWORD    ║
+  ╚════════════════════════╝
+\033[0m
+""",
+        "closed": r"""
+\033[1;31m
+  ╔════════════════════════╗
+  ║      🔴   ACCESS   🔴   ║
+  ║        ┌─────┐         ║
+  ║        │  -  │         ║
+  ║        └─────┘         ║
+  ║      WRONG PASSWORD    ║
+  ╚════════════════════════╝
+\033[0m
+"""
+    },
+    2: {
+        "open": r"""
+\033[1;31m
+   ╔════════════════════════════════╗
+   ║       🔴   ACCESS DENIED   🔴   ║
+   ║          ╭───────╮             ║
+   ║          │  ◉ ◉  │             ║
+   ║          ╰───────╯             ║
+   ║        WRONG PASSWORD ENTERED  ║
+   ╚════════════════════════════════╝
+\033[0m
+""",
+        "closed": r"""
+\033[1;31m
+   ╔════════════════════════════════╗
+   ║       🔴   ACCESS DENIED   🔴   ║
+   ║          ╭───────╮             ║
+   ║          │  - -  │             ║
+   ║          ╰───────╯             ║
+   ║        WRONG PASSWORD ENTERED  ║
+   ╚════════════════════════════════╝
+\033[0m
+"""
+    },
+    3: {
+        "open": r"""
+\033[1;31m
+╔════════════════════════════════════════════════════╗
+║            🔴  ACCESS DENIED  🔴                    ║
+║                                                    ║
+║                 ╭──────────────╮                   ║
+║                 │   ＠    ＠   │                   ║
+║                 │              │                   ║
+║                 ╰──────────────╯                   ║
+║             CRITICAL AUTHENTICATION FAILURE        ║
+╚════════════════════════════════════════════════════╝
+\033[0m
+""",
+        "closed": r"""
+\033[1;31m
+╔════════════════════════════════════════════════════╗
+║            🔴  ACCESS DENIED  🔴                    ║
+║                                                    ║
+║                 ╭──────────────╮                   ║
+║                 │    －    －   │                   ║
+║                 │              │                   ║
+║                 ╰──────────────╯                   ║
+║             CRITICAL AUTHENTICATION FAILURE        ║
+╚════════════════════════════════════════════════════╝
+\033[0m
+"""
+    }
+}
+
+# ---- Function to display eye centered and optionally blink ----
+def show_eye(size=1):
+    size = max(1, min(3, size))
+    center_print(EYE_TEMPLATES[size]["open"])
+
+def blink_eye(size=1, blinks=2, speed=0.25):
+    size = max(1, min(3, size))
+    for i in range(blinks):
+        center_print(EYE_TEMPLATES[size]["closed"])
+        time.sleep(speed)
+        clear_screen()
+        center_print(EYE_TEMPLATES[size]["open"])
+        time.sleep(speed)
+
+# ---- Final huge blast/shutdown ASCII ----
+BLAST_MSG = r"""
+\033[1;31m
+███████╗██╗     ███████╗ █████╗ ████████╗███████╗███████╗
+██╔════╝██║     ██╔════╝██╔══██╗╚══██╔══╝██╔════╝██╔════╝
+█████╗  ██║     █████╗  ███████║   ██║   █████╗  ███████╗
+██╔══╝  ██║     ██╔══╝  ██╔══██║   ██║   ██╔══╝  ╚════██║
+██║     ███████╗███████╗██║  ██║   ██║   ███████╗███████║
+╚═╝     ╚══════╝╚══════╝╚═╝  ╚═╝   ╚═╝   ╚══════╝╚══════╝
+
+██████╗  ██╗      █████╗ ████████╗██╗   ██╗
+██╔══██╗███║     ██╔══██╗╚══██╔══╝╚██╗ ██╔╝
+██████╔╝╚██║     ███████║   ██║    ╚████╔╝
+██╔═══╝  ██║     ██╔══██║   ██║     ╚██╔╝
+██║      ██║     ██║  ██║   ██║      ██║
+╚═╝      ╚═╝     ╚═╝  ╚═╝   ╚═╝      ╚═╝
+
+\033[0m
+"""
+
+# ---- simulate shutdown/blast ----
+def simulate_blast_and_exit():
+    clear_screen()
+    # Big countdown voice + print
+    speak("FINAL WARNING. System will terminate now.")
+    # Show progressively larger warnings
+    for i in range(3,0,-1):
+        msg = f"Shutdown in {i}..."
+        center_print(f"\033[1;33m{msg}\033[0m")
+        speak(msg)
+        time.sleep(1)
+        clear_screen()
+    # Show huge blast
+    center_print(BLAST_MSG)
+    speak("System terminated. Contact administrator for recovery.")
+    time.sleep(2)
+    sys.exit(0)
+
+# ---- Login logic with eye growth on failed attempts ----
+def login():
+    clear_screen()
+    center_print("\033[1;36m╔════════════════════════════════════════╗\n║           LOGIN TO CONTINUE            ║\n╚════════════════════════════════════════╝\033[0m\n")
+    correct_username = "admin"
+    correct_password = "12345"
+    attempts = 3
+    eye_size = 1
+
+    while attempts > 0:
+        print()
+        username = input("\033[1;32mUsername: \033[0m")
+        password = getpass.getpass("\033[1;32mPassword: \033[0m")
+
+        if username == correct_username and password == correct_password:
+            success_msg = "Login successful! Welcome back RS Shadow."
+            center_print(f"\n\033[1;32m✓ {success_msg}\033[0m")
+            speak(success_msg)
+            time.sleep(1)
+            return True
+        else:
+            # On wrong password: blink twice, increase eye size, voice, show remaining attempts
+            attempts -= 1
+            # blink twice quickly
+            blink_eye(size=eye_size, blinks=2, speed=0.18)
+            # grow eye size for next time
+            eye_size = min(3, eye_size + 1)
+            clear_screen()
+            center_print("\033[1;31mACCESS DENIED\033[0m\n")
+            # alternate error voice text for variety
+            if attempts > 0:
+                err_msg = f"Wrong password! {attempts} attempt{'s' if attempts!=1 else ''} remaining."
+                center_print(f"\033[1;31m✗ {err_msg}\033[0m\n")
+                speak(err_msg)
+                # show the enlarged eye of current size
+                show_eye(eye_size)
+                input("\n\033[1;35mPress Enter to try again...\033[0m")
+                clear_screen()
+                center_print("\033[1;36m╔════════════════════════════════════════╗\n║           LOGIN TO CONTINUE            ║\n╚════════════════════════════════════════╝\033[0m\n")
+            else:
+                # final failure: show biggest eye animation then blast & exit
+                final_msg = "ACCESS DENIED! Maximum failed attempts reached."
+                center_print(f"\033[1;31m✗ {final_msg}\033[0m\n")
+                speak(final_msg)
+                # show biggest eye open then blink then blast
+                show_eye(3)
+                time.sleep(0.6)
+                blink_eye(3, blinks=3, speed=0.12)
+                time.sleep(0.4)
+                simulate_blast_and_exit()
+
+    return False
+
+# ---- Post-login simple command loop (kept minimal) ----
+def main_loop():
+    clear_screen()
+    center_print("\033[1;36m╔════════════════════════════════════════╗\n║          WELCOME TO THE SYSTEM         ║\n╚════════════════════════════════════════╝\033[0m\n")
+    speak("Welcome back RS Shadow! You have successfully accessed the system.")
+    print("\n\033[1;34mAvailable Commands:\033[0m")
+    print("• help  - Show help")
+    print("• say <text> - Speak any text")
+    print("• exit - Logout")
+
+    while True:
+        cmd = input("\n\033[1;32mSystem> \033[0m").strip()
+        if cmd.lower() == "exit":
+            speak("Logging out. Goodbye RS Shadow!")
+            print("\033[1;33mLogging out... Goodbye RS Shadow!\033[0m")
+            break
+        elif cmd.lower().startswith("say "):
+            text = cmd[4:].strip()
+            if text:
+                speak(text)
+            else:
+                print("Usage: say <text>")
+        elif cmd.lower() == "help":
+            print("Commands: help, say <text>, exit")
+            speak("You can say help, speak text, or exit.")
+        else:
+            print("\033[1;31mUnknown command. Type 'help'.\033[0m")
+            speak("Unknown command. Please try again.")
+
+# ---- Main ----
+def main():
+    # quick notice if gTTS/playsound not present handled in speak()
+    try:
+        # ensure terminal cleared and initial header
+        clear_screen()
+        time.sleep(0.2)
+        if login():
+            main_loop()
+    except KeyboardInterrupt:
+        print("\nExiting...")
+        sys.exit(0)
+
+if __name__ == "__main__":
+    main()
